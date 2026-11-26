@@ -26,7 +26,9 @@ class Settings(BaseSettings):
     # Seguridad
     webhook_secret: str = ""
     session_secret: str = ""
-    panel_password: str = ""
+    # Huella de la contraseña del panel (nunca la contraseña en claro).
+    # Se genera con: python -m app.core.security "mi-contraseña"
+    panel_password_hash: str = ""
 
     # Modelos de IA
     deepseek_api_key: str = ""

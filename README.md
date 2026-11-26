@@ -3,7 +3,8 @@
 Asistente de ventas para **Smart Sun**, la empresa de instalación fotovoltaica de José.
 Consigue interesados, les pide la planilla de luz, la lee, y agenda la visita técnica.
 
-> **Estado:** Fase 1, paso 1 — esqueleto del backend.
+> **Estado:** Fase 1, paso 1 completado — backend desplegado en Render con `/health` verde y monitor activo.
+> Siguiente: paso 2, panel en React.
 >
 > Los documentos de trabajo (entrevista, alcance, arquitectura, diagramas) **no viven en este repo**:
 > contienen información del cliente y estrategia comercial. Se excluyen por `.gitignore`.

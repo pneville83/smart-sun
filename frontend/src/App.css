@@ -1,0 +1,203 @@
+/* Panel · móvil primero */
+
+.panel {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 28px 20px 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.centrado {
+  min-height: 100svh;
+  justify-content: center;
+}
+
+/* --- cabecera --- */
+.cabecera h1 {
+  font-size: 28px;
+  letter-spacing: -0.5px;
+  color: var(--navy);
+  margin: 0;
+}
+
+.subtitulo {
+  color: var(--gris);
+  font-size: 15px;
+  margin-top: 4px;
+}
+
+.fila {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+/* --- textos --- */
+.tenue {
+  color: var(--gris);
+  font-size: 14px;
+}
+
+.pequeño {
+  font-size: 12.5px;
+}
+
+.error {
+  color: #b03030;
+  font-size: 14px;
+}
+
+.pie {
+  font-size: 13px;
+  color: var(--gris);
+  text-align: center;
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+/* --- cajas --- */
+.tarjeta-login {
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+  background: #fff;
+  padding: 28px 24px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+
+.aviso-caja {
+  border: 1px solid #f0d6d6;
+  background: #fff7f7;
+  border-radius: 12px;
+  padding: 20px;
+  display: grid;
+  gap: 12px;
+}
+
+.vacio {
+  border: 1px dashed var(--borde);
+  border-radius: 14px;
+  padding: 40px 24px;
+  text-align: center;
+  display: grid;
+  gap: 8px;
+  background: #fff;
+}
+
+.vacio-titulo {
+  font-weight: 600;
+  color: var(--texto);
+}
+
+/* --- formulario --- */
+.formulario {
+  display: grid;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.formulario label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gris);
+}
+
+.formulario input {
+  width: 100%;
+  padding: 12px 14px;
+  font-size: 16px; /* 16px evita el zoom automático en iOS */
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--texto);
+}
+
+.formulario input:focus {
+  outline: 2px solid var(--navy);
+  outline-offset: 1px;
+  border-color: var(--navy);
+}
+
+/* --- botones --- */
+.boton {
+  margin-top: 6px;
+  padding: 12px 18px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--navy);
+  border: 1px solid var(--navy);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.boton:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.boton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.boton.secundario {
+  margin-top: 0;
+  background: transparent;
+  color: var(--navy);
+  font-size: 13.5px;
+  padding: 8px 14px;
+  white-space: nowrap;
+}
+
+/* --- lista --- */
+.lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.fila-lead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.datos-lead {
+  min-width: 0;
+}
+
+.nombre {
+  font-weight: 600;
+  color: var(--texto);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.etiqueta {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #eef2f7;
+  color: var(--gris);
+}
+
+.etiqueta.nuevo { background: #e8f0fe; color: #1a4fa0; }
+.etiqueta.contactado { background: #eef2f7; color: #46566a; }
+.etiqueta.visita_agendada { background: #fff3e0; color: #9a6412; }
+.etiqueta.visita_hecha { background: #f3ecff; color: #5b3a9e; }
+.etiqueta.cotizado { background: #e6f4f1; color: #146b5a; }
+.etiqueta.ganado { background: #e7f5e8; color: #2b7a35; }
+.etiqueta.perdido { background: #fdecec; color: #a33a3a; }
