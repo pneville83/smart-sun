@@ -1,0 +1,10 @@
+# Normaliza los saltos de línea: LF en el repo, aunque se edite en Windows.
+# Evita que Docker o Linux reciban \r\n y rompan scripts y Dockerfiles.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.pdf binary

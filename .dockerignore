@@ -1,0 +1,44 @@
+# ============================================================
+# Smart Sun · .dockerignore
+# Lo que NO viaja dentro de la imagen. Menos peso y menos fugas.
+# ============================================================
+
+.git
+.gitignore
+.github
+.vscode
+.idea
+
+# Secretos: jamás dentro de una imagen
+.env
+.env.*
+!.env.example
+secrets/
+
+# Python
+__pycache__
+*.py[cod]
+.venv
+venv
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.coverage
+htmlcov
+
+# Node
+node_modules
+frontend
+bridge
+docs
+
+# Pruebas y documentación no van a producción
+tests
+*.md
+docs/
+CONTEXTO_PROYECTO_2.md
+PREGUNTAS_0.2.md
+RESUMEN_0.1.md
+ALCANCE_V1.md
+ARQUITECTURA.md
+!requirements.txt
