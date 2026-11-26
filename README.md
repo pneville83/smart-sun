@@ -87,6 +87,23 @@ Abre `http://localhost:8000/health`. Debe responder `200` con `{"status": "ok", 
 Sin credenciales de Supabase responde `503` con `"db": "sin configurar"` — eso es correcto,
 no un fallo del código.
 
+## Despliegue
+
+Es un monorepo: backend y frontend viven en la misma carpeta madre. Los dos servicios
+necesitan que se les diga **dónde está su código**.
+
+| Servicio | Plataforma | Root Directory | Notas |
+|---|---|---|---|
+| Backend | Render | `backend` | Runtime Docker. Health check: `/health` |
+| Frontend | Vercel | `frontend` | Framework Vite. Salida: `dist` |
+
+Si Vercel dice "No framework detected" o el build sale vacío, es que el **Root Directory**
+quedó en la raíz del repo en vez de `frontend`. Se corrige en *Settings → General → Root Directory*
+y hay que hacer *Redeploy* después.
+
+El `frontend/vercel.json` reescribe `/api/*` y `/health` hacia el backend en Render, para que
+el navegador vea un solo origen. Si cambia la URL del backend, se actualiza ahí.
+
 ## Seguridad (no negociable)
 
 1. `.env` nunca se sube. Si una clave se filtra, se rota **antes** de cualquier otra cosa.
