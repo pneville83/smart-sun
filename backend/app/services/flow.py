@@ -15,9 +15,11 @@ PASOS = {
         "dimensionar bien el sistema. No avance a otro tema."
     ),
     "preguntar_visita": (
-        "Ya tiene la planilla. Ahora pregúntele si le gustaría que José pase a "
-        "hacer una visita técnica sin costo, para revisar el techo y confirmar "
-        "el consumo. Una sola pregunta."
+        "Ya tiene la planilla. Ahora pregúntele si le gustaría que José haga una "
+        "visita técnica para levantar los requerimientos del sitio: espacio "
+        "disponible, estructura, punto de conexión y condiciones de instalación, "
+        "y así confirmar el dimensionamiento. Una sola pregunta. No hables del "
+        "techo como si fuera lo único que se revisa."
     ),
     "pedir_direccion": (
         "Aceptó la visita. Pídale la dirección exacta donde sería la visita. "

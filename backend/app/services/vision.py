@@ -67,7 +67,13 @@ def extraer_planilla(contenido: bytes, mime: str = "image/jpeg") -> dict | None:
                 ]
             }
         ],
-        "generationConfig": {"temperature": 0, "maxOutputTokens": 300},
+        "generationConfig": {
+            "temperature": 0,
+            # 300 se quedaba corto y truncaba el JSON a medias.
+            "maxOutputTokens": 800,
+            # Obliga al modelo a devolver JSON válido, sin explicaciones.
+            "responseMimeType": "application/json",
+        },
     }
 
     try:
@@ -81,15 +87,18 @@ def extraer_planilla(contenido: bytes, mime: str = "image/jpeg") -> dict | None:
         texto = respuesta.json()["candidates"][0]["content"]["parts"][0]["text"]
         datos = _limpiar_json(texto)
     except Exception as error:  # noqa: BLE001
+        # Sin este log, un fallo de lectura es indistinguible de "no es una planilla".
         logger.exception("Fallo la lectura de la planilla: %s", type(error).__name__)
         return None
 
     if datos.get("error"):
+        logger.info("El modelo dice que no es una planilla: %s", datos.get("error"))
         return None
 
     kwh = datos.get("kwh_promedio")
     if not isinstance(kwh, (int, float)) or kwh <= 0:
         # Sin consumo no hay nada que calcular; mejor pedirla de nuevo.
+        logger.warning("Planilla sin consumo utilizable: %s", json.dumps(datos)[:200])
         return None
 
     return {

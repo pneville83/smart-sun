@@ -169,9 +169,15 @@ async function revisarBuzon() {
 
     const { items } = await respuesta.json()
     for (const mensaje of items ?? []) {
-      const jid = `${String(mensaje.phone).replace('+', '')}@s.whatsapp.net`
+      // Se envía al número (PN), que es lo que funcionaba antes.
+      // Se probó a resolver el LID con onWhatsApp y los mensajes quedaban
+      // "esperando" en el destinatario: se revirtió.
+      const numero = String(mensaje.phone).replace('+', '')
+      const jid = `${numero}@s.whatsapp.net`
+
       try {
-        await socketActivo.sendMessage(jid, { text: mensaje.body })
+        const enviado = await socketActivo.sendMessage(jid, { text: mensaje.body })
+        guardarParaReenvio(enviado?.key?.id, enviado?.message)
         await confirmar([mensaje.id], true)
         console.log(`Mensaje saliente enviado a ${mensaje.phone}`)
       } catch (error) {
@@ -202,6 +208,27 @@ function programarReconexion(motivo) {
   setTimeout(iniciar, espera)
 }
 
+// --- Memoria de mensajes enviados -------------------------------------
+// Cuando el destinatario no puede descifrar, WhatsApp le pide al emisor
+// que reenvíe el mensaje. Para eso Baileys llama a `getMessage` con la
+// clave del mensaje original. Si no lo tenemos guardado, no hay reenvío
+// y el teléfono del cliente se queda en "esperando el mensaje".
+const enviados = new Map()
+const MAX_GUARDADOS = 200
+
+function guardarParaReenvio(id, mensaje) {
+  if (!id || !mensaje) return
+  enviados.set(id, mensaje)
+  if (enviados.size > MAX_GUARDADOS) {
+    const masViejo = enviados.keys().next().value
+    enviados.delete(masViejo)
+  }
+}
+
+async function recuperarMensaje(clave) {
+  return enviados.get(clave?.id) ?? undefined
+}
+
 async function iniciar() {
   const { state, saveCreds } = await useMultiFileAuthState(SESSION_DIR)
   const { version } = await fetchLatestBaileysVersion()
@@ -211,6 +238,7 @@ async function iniciar() {
     auth: state,
     logger,
     markOnlineOnConnect: false,
+    getMessage: recuperarMensaje,
   })
 
   socketActivo = sock
@@ -265,14 +293,22 @@ async function iniciar() {
           })
 
           if (respuesta?.reply) {
-            await sock.sendMessage(jid, { text: respuesta.reply })
+            const enviado = await sock.sendMessage(jid, { text: respuesta.reply })
+            guardarParaReenvio(enviado?.key?.id, enviado?.message)
           }
           continue
         }
 
         if (imagen || documento) {
           // Solo planillas: imágenes y PDF. Un video no se procesa.
-          const mime = imagen?.mimetype ?? documento?.mimetype ?? ''
+          // Algunos teléfonos mandan el PDF como "octet-stream": se corrige
+          // mirando la extensión, o el modelo lo rechaza.
+          let mime = imagen?.mimetype ?? documento?.mimetype ?? ''
+          const nombreArchivo = (documento?.fileName ?? '').toLowerCase()
+          if (mime === 'application/octet-stream' && nombreArchivo.endsWith('.pdf')) {
+            mime = 'application/pdf'
+          }
+
           const admitido = mime.startsWith('image/') || mime === 'application/pdf'
           if (!admitido) continue
 
