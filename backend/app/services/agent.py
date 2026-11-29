@@ -9,12 +9,14 @@ Esas decisiones son de José o de la etapa de cotización.
 El modelo no calcula nada: solo redacta. Toda la lógica vive en el código.
 """
 
+import json
 import logging
 
 import httpx
 
 from app.config import settings
 from app.core.clock import ahora_ecuador
+from app.services.flow import instruccion
 
 logger = logging.getLogger(__name__)
 
@@ -132,26 +134,69 @@ def _llamar_modelo(mensajes: list[dict]) -> str:
     return respuesta.json()["choices"][0]["message"]["content"].strip()
 
 
-def responder(historial: list[dict], mensaje: str) -> str:
-    """Devuelve la respuesta del agente para un mensaje entrante.
+INSTRUCCION_SALIDA = """Devuelve SOLO un objeto JSON, sin texto alrededor ni bloques de código:
 
-    `historial` son los mensajes anteriores, en orden cronológico, con el
-    formato {"role": "user"|"assistant", "content": "..."}.
-    """
+{"respuesta": "texto para WhatsApp", "visita_aceptada": false, "direccion": null, "telefono_contacto": null}
+
+- "respuesta": el mensaje para el cliente, de una a tres frases.
+- "visita_aceptada": true SOLO si el cliente acaba de aceptar la visita técnica.
+- "direccion": la dirección que dio el cliente en este mensaje, o null.
+- "telefono_contacto": otro número que el cliente indique para la visita, o null.
+No inventes valores: si no lo dijo, null."""
+
+
+def _parsear(texto: str) -> tuple[str, dict]:
+    """Separa la respuesta del cliente de los datos extraídos."""
+    limpio = texto.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+    inicio, fin = limpio.find("{"), limpio.rfind("}")
+    if inicio == -1 or fin == -1:
+        return limpio[:MAX_CARACTERES], {}
+
+    try:
+        datos = json.loads(limpio[inicio : fin + 1])
+    except json.JSONDecodeError:
+        return limpio[:MAX_CARACTERES], {}
+
+    respuesta = datos.get("respuesta")
+    if not isinstance(respuesta, str) or not respuesta.strip():
+        return limpio, {}
+
+    return respuesta.strip()[:MAX_CARACTERES], {
+        "visita_aceptada": bool(datos.get("visita_aceptada")),
+        "direccion": datos.get("direccion") or None,
+        "telefono_contacto": datos.get("telefono_contacto") or None,
+    }
+
+
+def conversar(
+    historial: list[dict], mensaje: str, paso: str
+) -> tuple[str, dict]:
+    """Responde y devuelve también los datos que el cliente aportó."""
     if not settings.deepseek_api_key:
         logger.warning("DEEPSEEK_API_KEY no configurada: se responde con el texto de respaldo")
-        return RESPUESTA_DE_RESPALDO
+        return RESPUESTA_DE_RESPALDO, {}
 
-    conversacion = [{"role": "system", "content": _system_prompt()}]
+    sistema = (
+        f"{_system_prompt()}\n\n"
+        f"OBJETIVO DE ESTE MENSAJE\n{instruccion(paso)}\n\n"
+        f"{INSTRUCCION_SALIDA}"
+    )
+
+    conversacion = [{"role": "system", "content": sistema}]
     conversacion.extend(historial)
     conversacion.append({"role": "user", "content": mensaje})
 
     try:
-        return _llamar_modelo(conversacion)[:MAX_CARACTERES]
+        return _parsear(_llamar_modelo(conversacion))
     except Exception as error:  # noqa: BLE001
-        # El cliente nunca se queda sin respuesta por un fallo del modelo.
         logger.exception("Fallo el modelo: %s", type(error).__name__)
-        return RESPUESTA_DE_RESPALDO
+        return RESPUESTA_DE_RESPALDO, {}
+
+
+def responder(historial: list[dict], mensaje: str) -> str:
+    """Compatibilidad: solo el texto, sin los datos extraídos."""
+    texto, _ = conversar(historial, mensaje, paso="pedir_planilla")
+    return texto
 
 
 PLANTILLA_INICIAL = (

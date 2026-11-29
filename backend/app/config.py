@@ -32,12 +32,19 @@ class Settings(BaseSettings):
 
     # Modelos de IA
     deepseek_api_key: str = ""
-    vision_api_key: str = ""
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
     ai_monthly_budget_usd: float = 5.0
 
     # Número de José. Solo él puede dar órdenes al agente por WhatsApp.
     # Acepta cualquier formato; se normaliza al usarlo.
     jose_phone: str = ""
+
+    # Horario de silencio: fuera de este rango no salen mensajes comerciales.
+    # Se puede desactivar (útil en pruebas), pero en producción debe estar activo.
+    quiet_hours_enabled: bool = True
+    quiet_hours_start: int = 8
+    quiet_hours_end: int = 20
 
     # Google Calendar
     google_client_id: str = ""

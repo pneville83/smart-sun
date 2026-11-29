@@ -14,6 +14,7 @@
 import 'dotenv/config'
 import makeWASocket, {
   DisconnectReason,
+  downloadMediaMessage,
   fetchLatestBaileysVersion,
   useMultiFileAuthState,
 } from '@whiskeysockets/baileys'
@@ -90,6 +91,38 @@ async function enviarAlBackend(datos) {
     return null
   }
 
+  return respuesta.json()
+}
+
+// --- Archivos: la foto o el PDF de la planilla ------------------------
+
+async function enviarArchivoAlBackend(sock, mensaje, jid, mime) {
+  const contenido = await downloadMediaMessage(
+    mensaje,
+    'buffer',
+    {},
+    { logger, reuploadRequest: sock.updateMediaMessage },
+  )
+
+  const respuesta = await fetch(`${BACKEND_URL}/api/webhooks/whatsapp/media`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Webhook-Secret': WEBHOOK_SECRET,
+    },
+    body: JSON.stringify({
+      from: numeroDelRemitente(mensaje, jid),
+      mime,
+      datos: contenido.toString('base64'),
+      message_id: mensaje.key?.id ?? null,
+    }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  })
+
+  if (!respuesta.ok) {
+    console.error(`Backend respondió ${respuesta.status} al archivo`)
+    return null
+  }
   return respuesta.json()
 }
 
@@ -220,17 +253,33 @@ async function iniciar() {
         if (!esConversacionPrivada(jid)) continue
 
         const texto = extraerTexto(mensaje.message).trim()
-        if (!texto) continue
+        const imagen = mensaje.message?.imageMessage
+        const documento = mensaje.message?.documentMessage
 
-        const respuesta = await enviarAlBackend({
-          from: numeroDelRemitente(mensaje, jid),
-          text: texto,
-          name: mensaje.pushName ?? null,
-          message_id: mensaje.key?.id ?? null,
-        })
+        if (texto) {
+          const respuesta = await enviarAlBackend({
+            from: numeroDelRemitente(mensaje, jid),
+            text: texto,
+            name: mensaje.pushName ?? null,
+            message_id: mensaje.key?.id ?? null,
+          })
 
-        if (respuesta?.reply) {
-          await sock.sendMessage(jid, { text: respuesta.reply })
+          if (respuesta?.reply) {
+            await sock.sendMessage(jid, { text: respuesta.reply })
+          }
+          continue
+        }
+
+        if (imagen || documento) {
+          // Solo planillas: imágenes y PDF. Un video no se procesa.
+          const mime = imagen?.mimetype ?? documento?.mimetype ?? ''
+          const admitido = mime.startsWith('image/') || mime === 'application/pdf'
+          if (!admitido) continue
+
+          const respuesta = await enviarArchivoAlBackend(sock, mensaje, jid, mime)
+          if (respuesta?.reply) {
+            await sock.sendMessage(jid, { text: respuesta.reply })
+          }
         }
       } catch (error) {
         // Un mensaje que falla no debe tumbar el puente.

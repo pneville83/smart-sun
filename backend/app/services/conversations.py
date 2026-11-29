@@ -94,3 +94,47 @@ def historial(db: Client, lead_id: str, limite: int = 10) -> list[dict]:
         }
         for m in mensajes
     ]
+
+
+def cargar_lead(db: Client, lead_id: str) -> dict:
+    """Datos del interesado que la conversación necesita."""
+    respuesta = (
+        db.table("leads")
+        .select("id,full_name,phone,address,contact_phone,visit_requested,status")
+        .eq("id", lead_id)
+        .limit(1)
+        .execute()
+    )
+    return (respuesta.data or [{}])[0]
+
+
+def tiene_planilla(db: Client, lead_id: str) -> bool:
+    respuesta = (
+        db.table("bills").select("id").eq("lead_id", lead_id).limit(1).execute()
+    )
+    return bool(respuesta.data)
+
+
+def guardar_planilla(
+    db: Client,
+    lead_id: str,
+    kwh: float,
+    periodo: str | None,
+    medidor: str | None,
+    fuente: str = "gemini",
+) -> None:
+    db.table("bills").insert(
+        {
+            "lead_id": lead_id,
+            "kwh_promedio": kwh,
+            "periodo": periodo,
+            "medidor": medidor,
+            "fuente": fuente,
+        }
+    ).execute()
+
+
+def actualizar_lead(db: Client, lead_id: str, cambios: dict) -> None:
+    limpio = {k: v for k, v in cambios.items() if v}
+    if limpio:
+        db.table("leads").update(limpio).eq("id", lead_id).execute()

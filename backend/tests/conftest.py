@@ -12,7 +12,7 @@ from app.config import settings
 @pytest.fixture(autouse=True)
 def _entorno_aislado(monkeypatch):
     monkeypatch.setattr(settings, "deepseek_api_key", "")
-    monkeypatch.setattr(settings, "vision_api_key", "")
+    monkeypatch.setattr(settings, "gemini_api_key", "")
     monkeypatch.setattr(settings, "jose_phone", "")
     monkeypatch.setattr(settings, "webhook_secret", "")
     yield
