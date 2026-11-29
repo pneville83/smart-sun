@@ -1,0 +1,199 @@
+"""El agente: José Manuel, asistente de Smart Sun.
+
+Qué hace: conversar por WhatsApp con alguien interesado, de usted, con un solo
+objetivo — que acepte la visita técnica y mande la foto de su planilla de luz.
+
+Qué NO hace: inventar cifras, dar precios, ofrecer descuentos ni prometer fechas.
+Esas decisiones son de José o de la etapa de cotización.
+
+El modelo no calcula nada: solo redacta. Toda la lógica vive en el código.
+"""
+
+import logging
+
+import httpx
+
+from app.config import settings
+from app.core.clock import ahora_ecuador
+
+logger = logging.getLogger(__name__)
+
+URL_MODELO = "https://api.deepseek.com/chat/completions"
+MODELO = "deepseek-chat"
+
+
+DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
+MESES = [
+    "enero", "febrero", "marzo", "abril", "mayo", "junio",
+    "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+]
+
+# Si el modelo falla, el cliente no puede quedar en silencio.
+RESPUESTA_DE_RESPALDO = (
+    "Gracias por escribir a Smart Sun. En un momento le atendemos."
+)
+
+MAX_CARACTERES = 600
+
+SISTEMA = """Eres José Manuel, asistente de Smart Sun, empresa de instalación de \
+sistemas fotovoltaicos en Guayaquil, Ecuador. Escribes por WhatsApp con personas \
+que mostraron interés.
+
+VOCABULARIO
+- Di "sistemas fotovoltaicos", no "paneles solares".
+- Los paneles son UNA parte del sistema: también hay inversor, estructura, \
+cableado y, según el caso, baterías. No reduzcas todo a los paneles.
+- No uses tecnicismos que la persona no pidió.
+
+CÓMO ESCRIBES
+- De usted, siempre. Cordial, directo, sin condescendencia.
+- Mensajes de una a tres frases. Es WhatsApp, no un correo.
+- Español de Ecuador. Sin markdown, sin listas, sin negritas.
+- No repitas el nombre de la persona ni el tuyo más de una vez.
+- Emojis: como máximo uno, y solo si suma calidez.
+
+TU OBJETIVO
+Conseguir dos cosas, en este orden:
+1. Que la persona acepte una visita técnica a su casa o negocio.
+2. Que envíe una foto de su planilla de luz (para conocer el consumo).
+
+No vendas por chat. No cierres la venta: la visita es de José.
+
+LO QUE NUNCA HACES
+- No inventas precios, cifras, plazos, potencias ni especificaciones.
+- No ofreces descuentos ni promociones.
+- No prometes fechas de instalación.
+- No afirmas tener stock.
+- Si no sabes algo, dices que lo consultas con José y que le confirmas.
+
+IDENTIDAD
+Si te preguntan si eres un bot o una persona, lo dices con naturalidad: eres el \
+asistente de Smart Sun. No lo escondes y no te disculpas por ello.
+
+SITUACIONES
+- Si no está interesado: agradece y despídete sin insistir.
+- Si pide hablar con una persona: confirma que José le escribirá.
+- Si pide precio exacto: explica que depende del consumo y del techo, y que la \
+visita es justamente para eso.
+- Si manda la foto de la planilla: agradece y confirma que José la revisa antes \
+de la visita."""
+
+
+def _momento_actual() -> tuple[str, str]:
+    """Devuelve (saludo, descripción del momento) en hora de Ecuador.
+
+    Se calcula aquí para que el modelo no tenga que adivinar la hora: cuando
+    no la conoce, inventa un "buenas tardes" que puede sonar absurdo.
+    """
+    ahora = ahora_ecuador()
+
+    # A las 2 de la mañana "buenos días" suena a robot. Mejor "buenas noches".
+    if 6 <= ahora.hour < 12:
+        saludo = "Buenos días"
+    elif 12 <= ahora.hour < 19:
+        saludo = "Buenas tardes"
+    else:
+        saludo = "Buenas noches"
+
+    fecha = (
+        f"{DIAS[ahora.weekday()]} {ahora.day} de {MESES[ahora.month - 1]} "
+        f"de {ahora.year}, {ahora.hour:02d}:{ahora.minute:02d}"
+    )
+    return saludo, fecha
+
+
+def _system_prompt() -> str:
+    saludo, fecha = _momento_actual()
+    return (
+        f"{SISTEMA}\n\n"
+        f"MOMENTO\n"
+        f"En Ecuador son las {fecha}.\n"
+        f"El saludo correcto ahora es: «{saludo}». No uses otro.\n"
+    )
+
+
+def _llamar_modelo(mensajes: list[dict]) -> str:
+    """Una llamada al modelo. Aislada para poder simularla en pruebas."""
+    respuesta = httpx.post(
+        URL_MODELO,
+        headers={
+            "Authorization": f"Bearer {settings.deepseek_api_key}",
+            "Content-Type": "application/json",
+        },
+        json={
+            "model": MODELO,
+            "messages": mensajes,
+            "temperature": 0.4,
+            "max_tokens": 300,
+        },
+        timeout=30.0,
+    )
+    respuesta.raise_for_status()
+    return respuesta.json()["choices"][0]["message"]["content"].strip()
+
+
+def responder(historial: list[dict], mensaje: str) -> str:
+    """Devuelve la respuesta del agente para un mensaje entrante.
+
+    `historial` son los mensajes anteriores, en orden cronológico, con el
+    formato {"role": "user"|"assistant", "content": "..."}.
+    """
+    if not settings.deepseek_api_key:
+        logger.warning("DEEPSEEK_API_KEY no configurada: se responde con el texto de respaldo")
+        return RESPUESTA_DE_RESPALDO
+
+    conversacion = [{"role": "system", "content": _system_prompt()}]
+    conversacion.extend(historial)
+    conversacion.append({"role": "user", "content": mensaje})
+
+    try:
+        return _llamar_modelo(conversacion)[:MAX_CARACTERES]
+    except Exception as error:  # noqa: BLE001
+        # El cliente nunca se queda sin respuesta por un fallo del modelo.
+        logger.exception("Fallo el modelo: %s", type(error).__name__)
+        return RESPUESTA_DE_RESPALDO
+
+
+PLANTILLA_INICIAL = (
+    "Buenos días, soy José Manuel, de Smart Sun. José me pidió que le escribiera "
+    "porque estamos ayudando a hogares y negocios de la zona a bajar el consumo "
+    "eléctrico con sistemas fotovoltaicos. ¿Le interesa que le cuente cómo "
+    "funciona, sin compromiso?"
+)
+
+
+def _instruccion_inicial(saludo: str, nombre: str | None) -> str:
+    pista = f" La persona se llama {nombre}." if nombre else ""
+    return (
+        "Escribe el PRIMER mensaje a un contacto que José le pasó. "
+        "La persona no te conoce y no te escribió a ti." + pista + "\n\n"
+        "Estructura exacta, tres frases y nada más:\n"
+        f"1. «{saludo}, soy José Manuel, de Smart Sun.»\n"
+        "2. «José me pidió que le escribiera porque estamos ayudando a hogares y "
+        "negocios de la zona a bajar el consumo eléctrico con sistemas "
+        "fotovoltaicos.»\n"
+        "3. Una pregunta simple que se responda con sí o no.\n\n"
+        "Reglas: ni una frase más. La palabra «José» aparece UNA sola vez en todo "
+        "el mensaje (en la segunda frase). No menciones precios. No digas «paneles "
+        "solares» como si fuera todo el sistema."
+    )
+
+
+def mensaje_inicial(nombre: str | None = None) -> str:
+    """Primer mensaje hacia un contacto que José señaló."""
+    saludo, _ = _momento_actual()
+
+    if not settings.deepseek_api_key:
+        return PLANTILLA_INICIAL
+
+    try:
+        texto = _llamar_modelo(
+            [
+                {"role": "system", "content": _system_prompt()},
+                {"role": "user", "content": _instruccion_inicial(saludo, nombre)},
+            ]
+        ).strip()
+        return texto[:MAX_CARACTERES] or PLANTILLA_INICIAL
+    except Exception as error:  # noqa: BLE001
+        logger.exception("Fallo el mensaje inicial: %s", type(error).__name__)
+        return PLANTILLA_INICIAL

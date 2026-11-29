@@ -3,8 +3,8 @@
 Asistente de ventas para **Smart Sun**, la empresa de instalación fotovoltaica de José.
 Consigue interesados, les pide la planilla de luz, la lee, y agenda la visita técnica.
 
-> **Estado:** Fase 1, pasos 1 y 2 completados — backend en Render, panel en Vercel con login,
-> y `/health` funcionando en ambos. Siguiente: paso 3, puente de WhatsApp.
+> **Estado:** Fase 1, pasos 1–3 completados — backend en Render, panel en Vercel con login,
+> y puente de WhatsApp respondiendo de punta a punta. Siguiente: paso 4, el agente que conversa.
 >
 > Los documentos de trabajo (entrevista, alcance, arquitectura, diagramas) **no viven en este repo**:
 > contienen información del cliente y estrategia comercial. Se excluyen por `.gitignore`.
@@ -26,13 +26,24 @@ smart_sun/
 │   │   ├── main.py           arranque, CORS, cabeceras de seguridad
 │   │   ├── config.py         variables de entorno tipadas
 │   │   ├── db.py             cliente de Supabase
+│   │   ├── core/
+│   │   │   └── security.py   contraseña (PBKDF2) y token de sesión
 │   │   └── api/
-│   │       └── health.py     GET /health
+│   │       ├── health.py     GET /health
+│   │       ├── auth.py       login, logout, /me
+│   │       ├── leads.py      GET /api/leads (protegido)
+│   │       └── webhooks.py   POST /api/webhooks/whatsapp (firmado)
 │   └── tests/
-│       └── test_health.py
+├── bridge/
+│   ├── README.md
+│   ├── package.json
+│   └── src/
+│       └── index.js          Baileys → backend → WhatsApp
 └── supabase/
     └── migrations/
-        └── 001_init.sql      leads + visits, con RLS cerrado
+        ├── 001_init.sql        leads + visits, con RLS cerrado
+        ├── 002_health_check.sql keep-alive de Supabase
+        └── 003_grants.sql      permisos para service_role
 ```
 
 **Solo en local, fuera del repo** (los excluye `.gitignore`):

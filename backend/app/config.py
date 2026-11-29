@@ -35,6 +35,10 @@ class Settings(BaseSettings):
     vision_api_key: str = ""
     ai_monthly_budget_usd: float = 5.0
 
+    # Número de José. Solo él puede dar órdenes al agente por WhatsApp.
+    # Acepta cualquier formato; se normaliza al usarlo.
+    jose_phone: str = ""
+
     # Google Calendar
     google_client_id: str = ""
     google_client_secret: str = ""
