@@ -27,18 +27,41 @@ PASOS = {
     ),
     "confirmar_telefono": (
         "Ya tiene la dirección. Confirme si el equipo técnico debe llamar a este "
-        "mismo número de WhatsApp o si prefiere otro. Una sola pregunta."
+        "mismo número de WhatsApp o si prefiere otro. Una sola pregunta. Si el "
+        "cliente responde que es el mismo, no insista con otro número."
     ),
     "avisar_jose": (
         "Ya tiene todo: planilla, dirección y teléfono. Avísele que le pasa los "
         "datos a José para confirmar el día y la hora, y que en breve le "
         "confirman por aquí. No prometa una fecha concreta."
     ),
+    "esperando_jose": (
+        "Ya están todos los datos y José está confirmando la fecha. Si el cliente "
+        "escribe, dígale que en breve le confirman el día y la hora. NO vuelva a "
+        "pedir planilla, dirección ni teléfono, y no se despida como si la "
+        "conversación hubiera terminado."
+    ),
+    "visita_confirmada": (
+        "La visita ya está agendada. Si el cliente pide CAMBIARLA, pídale el "
+        "nuevo día y hora en formato DD/MM HH:MM (por ejemplo 05/12 15:00) y no "
+        "prometa nada hasta tenerlos. Si solo tiene dudas, respóndalas y confirme "
+        "que José asistirá el día acordado. No vuelva a pedir datos del sitio."
+    ),
 }
 
 
 def siguiente_paso(lead: dict, tiene_planilla: bool) -> str:
-    """Devuelve la clave del paso pendiente."""
+    """Devuelve la clave del paso pendiente.
+
+    El estado manda: si ya se avisó a José o la visita está confirmada, no se
+    vuelve a pedir nada aunque falte un dato.
+    """
+    estado = lead.get("status")
+    if estado == "visita_confirmada":
+        return "visita_confirmada"
+    if estado == "esperando_aprobacion":
+        return "esperando_jose"
+
     if not tiene_planilla:
         return "pedir_planilla"
     if not lead.get("visit_requested"):

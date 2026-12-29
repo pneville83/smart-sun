@@ -1,4 +1,4 @@
-"""Smart Sun · endpoint de salud.
+"""SunSmart · endpoint de salud.
 
 Es lo primero que construimos y lo último que dejamos de mirar.
 UptimeRobot lo consulta cada 5 minutos: si no responde 200, alguien se entera.

@@ -87,12 +87,15 @@ def historial(db: Client, lead_id: str, limite: int = 10) -> list[dict]:
     )
 
     mensajes = list(reversed(respuesta.data or []))
+    # Un mensaje vacío en el historial envenena todas las llamadas siguientes:
+    # el modelo imita el vacío. Se filtra.
     return [
         {
             "role": "user" if m["direction"] == "in" else "assistant",
             "content": m["body"],
         }
         for m in mensajes
+        if (m.get("body") or "").strip()
     ]
 
 
@@ -138,3 +141,51 @@ def actualizar_lead(db: Client, lead_id: str, cambios: dict) -> None:
     limpio = {k: v for k, v in cambios.items() if v}
     if limpio:
         db.table("leads").update(limpio).eq("id", lead_id).execute()
+
+
+def marcar_estado(db: Client, lead_id: str, estado: str) -> None:
+    db.table("leads").update({"status": estado}).eq("id", lead_id).execute()
+
+
+def lead_esperando_aprobacion(db: Client) -> dict | None:
+    """El más reciente que quedó a la espera del visto bueno de José."""
+    respuesta = (
+        db.table("leads")
+        .select("id,full_name,phone,address,contact_phone")
+        .eq("status", "esperando_aprobacion")
+        .order("updated_at", desc=True)
+        .limit(1)
+        .execute()
+    )
+    return (respuesta.data or [None])[0]
+
+
+def consumo_del_lead(db: Client, lead_id: str) -> float | None:
+    respuesta = (
+        db.table("bills")
+        .select("kwh_promedio")
+        .eq("lead_id", lead_id)
+        .order("created_at", desc=True)
+        .limit(1)
+        .execute()
+    )
+    filas = respuesta.data or []
+    return filas[0]["kwh_promedio"] if filas else None
+
+
+def ultima_visita(db: Client, lead_id: str) -> dict | None:
+    respuesta = (
+        db.table("visits")
+        .select("id,scheduled_at,status")
+        .eq("lead_id", lead_id)
+        .order("created_at", desc=True)
+        .limit(1)
+        .execute()
+    )
+    return (respuesta.data or [None])[0]
+
+
+def reprogramar_visita(db: Client, visita_id: str, nueva_fecha: str) -> None:
+    db.table("visits").update(
+        {"scheduled_at": nueva_fecha, "status": "reprogramada"}
+    ).eq("id", visita_id).execute()

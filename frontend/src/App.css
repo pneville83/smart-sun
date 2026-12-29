@@ -201,3 +201,64 @@
 .etiqueta.cotizado { background: #e6f4f1; color: #146b5a; }
 .etiqueta.ganado { background: #e7f5e8; color: #2b7a35; }
 .etiqueta.perdido { background: #fdecec; color: #a33a3a; }
+
+/* --- Marketing --- */
+.bloque {
+  display: grid;
+  gap: 12px;
+}
+
+.bloque h2 {
+  font-size: 18px;
+  color: var(--navy);
+  margin: 0;
+}
+
+.fila-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.form-fila {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.form-fila input,
+.form-fila select {
+  padding: 10px 12px;
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  font-size: 14px;
+  background: #fff;
+  color: var(--texto);
+  min-width: 0;
+}
+
+.form-fila .boton {
+  margin-top: 0;
+}
+
+@media (max-width: 560px) {
+  .form-fila {
+    grid-template-columns: 1fr;
+  }
+}
+
+.tarjeta-post {
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  background: #fff;
+  padding: 16px;
+  display: grid;
+  gap: 8px;
+}
+
+.post-texto {
+  white-space: pre-wrap;
+  font-size: 14px;
+  color: var(--texto);
+}

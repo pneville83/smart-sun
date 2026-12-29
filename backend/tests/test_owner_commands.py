@@ -35,3 +35,45 @@ def test_extrae_el_nombre_si_viene():
 
 def test_sin_nombre_devuelve_none():
     assert extraer_nombre("agenda a 0984065200") is None
+
+def test_jose_confirma_con_si():
+    assert interpretar("sí")["accion"] == "confirmar_visita"
+    assert interpretar("si, dale")["accion"] == "confirmar_visita"
+    assert interpretar("confirmo")["accion"] == "confirmar_visita"
+
+
+def test_jose_rechaza_con_no():
+    assert interpretar("no")["accion"] == "rechazar_visita"
+    assert interpretar("no, descártalo")["accion"] == "rechazar_visita"
+
+
+def test_un_numero_no_se_confunde_con_un_si():
+    assert interpretar("0984065200")["accion"] == "guardar_lead"
+
+def test_jose_confirma_con_fecha_y_hora():
+    orden = interpretar("sí 02/12 10:00")
+    assert orden["accion"] == "confirmar_visita"
+    assert (orden["dia"], orden["mes"], orden["hora"], orden["minuto"]) == (2, 12, 10, 0)
+
+
+def test_si_sin_fecha_no_inventa_una():
+    orden = interpretar("sí")
+    assert orden["accion"] == "confirmar_visita"
+    assert orden["dia"] is None
+
+
+def test_fecha_con_punto_en_vez_de_dos_puntos():
+    orden = interpretar("dale 15/01 9.30")
+    assert (orden["hora"], orden["minuto"]) == (9, 30)
+
+def test_estado_manda_sobre_los_datos():
+    from app.services.flow import siguiente_paso
+
+    lead = {"status": "esperando_aprobacion"}
+    assert siguiente_paso(lead, tiene_planilla=True) == "esperando_jose"
+
+    lead = {"status": "visita_confirmada"}
+    assert siguiente_paso(lead, tiene_planilla=True) == "visita_confirmada"
+
+    lead = {"status": "nuevo"}
+    assert siguiente_paso(lead, tiene_planilla=False) == "pedir_planilla"

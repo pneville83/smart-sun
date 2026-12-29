@@ -1,4 +1,4 @@
-"""Smart Sun · configuración.
+"""SunSmart · configuración.
 
 Todo lo que el sistema necesita del entorno, en un solo lugar y tipado.
 Si falta una clave, el sistema NO adivina: falla con un mensaje claro (o reporta

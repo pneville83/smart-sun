@@ -1,1 +1,1 @@
-"""Paquete de la API Smart Sun."""
+"""Paquete de la API SunSmart."""

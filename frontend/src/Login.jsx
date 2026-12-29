@@ -44,7 +44,7 @@ export default function Login({ onEntrar }) {
     <main className="panel centrado">
       <div className="tarjeta-login">
         <header className="cabecera">
-          <h1>Smart Sun</h1>
+          <h1>SunSmart</h1>
           <p className="subtitulo">Panel de interesados</p>
         </header>
 

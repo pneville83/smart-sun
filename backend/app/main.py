@@ -1,9 +1,11 @@
-"""Smart Sun · API backend.
+"""SunSmart · API backend.
 
 Punto de entrada. Aquí se monta la aplicación, se configuran CORS y cabeceras de
 seguridad, y se registran los routers. Nada de lógica de negocio: eso vive en
 `api/`, `services/` y `models/`.
 """
+
+import logging
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -11,12 +13,20 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.auth import router as auth_router
 from app.api.health import router as health_router
 from app.api.leads import router as leads_router
+from app.api.marketing import router as marketing_router
 from app.api.outbox import router as outbox_router
 from app.api.webhooks import router as webhooks_router
 from app.config import settings
 
+# Sin esto, los logger.info() de la aplicación no se ven: uvicorn configura
+# el logging y deja los loggers propios en nivel WARNING.
+logging.basicConfig(
+    level=getattr(logging, settings.log_level.upper(), logging.INFO),
+    format="%(levelname)s %(name)s: %(message)s",
+)
+
 app = FastAPI(
-    title="Smart Sun API",
+    title="SunSmart API",
     version=settings.app_version,
     # La documentación interactiva se apaga en producción: menos superficie expuesta.
     docs_url=None if settings.is_production else "/docs",
@@ -54,5 +64,6 @@ async def security_headers(request: Request, call_next):
 app.include_router(health_router)
 app.include_router(auth_router)
 app.include_router(leads_router)
+app.include_router(marketing_router)
 app.include_router(outbox_router)
 app.include_router(webhooks_router)

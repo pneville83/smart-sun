@@ -45,9 +45,29 @@ def extraer_nombre(texto: str) -> str | None:
     return coincidencia.group(1).strip() if coincidencia else None
 
 
+AFIRMA = re.compile(r"^\s*(si|sí|ok|dale|confirmo|confirmado|va)\b", re.IGNORECASE)
+# "SÍ 02/12 10:00" o "SÍ 2/12 10.00": día/mes y hora opcional.
+PATRON_FECHA = re.compile(r"(\d{1,2})/(\d{1,2})(?:\s*(?:a\s+las\s*)?(\d{1,2})[:.](\d{2}))?")
+NIEGA = re.compile(r"^\s*(no|nel|nop|rechazo|cancela)\b", re.IGNORECASE)
+
+
 def interpretar(texto: str) -> dict:
     """Devuelve {"accion": ..., ...} según lo que escribió José."""
     telefono = extraer_telefono(texto)
+
+    # Sin número: puede ser una respuesta a una aprobación pendiente.
+    if not telefono:
+        if AFIRMA.match(texto):
+            fecha = PATRON_FECHA.search(texto)
+            return {
+                "accion": "confirmar_visita",
+                "dia": int(fecha.group(1)) if fecha else None,
+                "mes": int(fecha.group(2)) if fecha else None,
+                "hora": int(fecha.group(3)) if fecha and fecha.group(3) else None,
+                "minuto": int(fecha.group(4)) if fecha and fecha.group(4) else None,
+            }
+        if NIEGA.match(texto):
+            return {"accion": "rechazar_visita"}
 
     if not telefono:
         return {"accion": "pedir_numero", "respuesta": PEDIR_NUMERO}

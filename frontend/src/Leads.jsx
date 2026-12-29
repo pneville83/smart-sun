@@ -20,7 +20,7 @@ function formatearFecha(valor) {
   })
 }
 
-export default function Leads({ onSalir }) {
+export default function Leads({ onSalir, onMarketing }) {
   const [items, setItems] = useState([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
@@ -72,12 +72,17 @@ export default function Leads({ onSalir }) {
     <main className="panel">
       <header className="cabecera fila">
         <div>
-          <h1>Smart Sun</h1>
+          <h1>SunSmart</h1>
           <p className="subtitulo">Panel de interesados</p>
         </div>
-        <button className="boton secundario" onClick={salir}>
-          Salir
-        </button>
+        <div className="fila-acciones">
+          <button className="boton secundario" onClick={onMarketing}>
+            Marketing
+          </button>
+          <button className="boton secundario" onClick={salir}>
+            Salir
+          </button>
+        </div>
       </header>
 
       {cargando && <p className="tenue">Cargando interesados…</p>}

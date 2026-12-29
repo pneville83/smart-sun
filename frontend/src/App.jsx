@@ -2,10 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { pedir } from './api'
 import Login from './Login'
 import Leads from './Leads'
+import Marketing from './Marketing'
 import './App.css'
 
 export default function App() {
   const [estado, setEstado] = useState('cargando')
+  const [vista, setVista] = useState('leads')
   const vivo = useRef(true)
 
   // Una sola función decide el estado. El montaje y el botón "Reintentar"
@@ -68,5 +70,19 @@ export default function App() {
     return <Login onEntrar={() => setEstado('autenticado')} />
   }
 
-  return <Leads onSalir={() => setEstado('anonimo')} />
+  if (vista === 'marketing') {
+    return (
+      <Marketing
+        onSalir={() => setEstado('anonimo')}
+        onLeads={() => setVista('leads')}
+      />
+    )
+  }
+
+  return (
+    <Leads
+      onSalir={() => setEstado('anonimo')}
+      onMarketing={() => setVista('marketing')}
+    />
+  )
 }

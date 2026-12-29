@@ -1,4 +1,4 @@
-"""Smart Sun · acceso a Supabase.
+"""SunSmart · acceso a Supabase.
 
 Un solo cliente, creado una vez y reutilizado. Si faltan credenciales, se lanza
 un error explícito en vez de dejar que el sistema "funcione" a medias.

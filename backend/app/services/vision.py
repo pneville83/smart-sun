@@ -4,7 +4,7 @@ Recibe una foto o un PDF y devuelve el consumo, el período y el número de
 medidor. El modelo EXTRAE texto, no calcula nada: la potencia y el ahorro
 salen de fórmulas en el código.
 
-Proveedor: Google Gemini (capa gratuita suficiente para el volumen de Smart Sun).
+Proveedor: Google Gemini (capa gratuita suficiente para el volumen de SunSmart).
 """
 
 import base64
@@ -76,19 +76,28 @@ def extraer_planilla(contenido: bytes, mime: str = "image/jpeg") -> dict | None:
         },
     }
 
-    try:
-        respuesta = httpx.post(
-            f"{URL_BASE}/{modelo}:generateContent",
-            params={"key": settings.gemini_api_key},
-            json=cuerpo,
-            timeout=60.0,
-        )
-        respuesta.raise_for_status()
-        texto = respuesta.json()["candidates"][0]["content"]["parts"][0]["text"]
-        datos = _limpiar_json(texto)
-    except Exception as error:  # noqa: BLE001
-        # Sin este log, un fallo de lectura es indistinguible de "no es una planilla".
-        logger.exception("Fallo la lectura de la planilla: %s", type(error).__name__)
+    # Gemini devuelve 503 occasionalmente ("sobrecarga"): un reintento evita
+    # decirle al cliente que su PDF no se lee cuando el servicio estaba caído.
+    datos = None
+    for intento in range(2):
+        try:
+            respuesta = httpx.post(
+                f"{URL_BASE}/{modelo}:generateContent",
+                params={"key": settings.gemini_api_key},
+                json=cuerpo,
+                timeout=60.0,
+            )
+            respuesta.raise_for_status()
+            texto = respuesta.json()["candidates"][0]["content"]["parts"][0]["text"]
+            datos = _limpiar_json(texto)
+            break
+        except Exception as error:  # noqa: BLE001
+            logger.warning(
+                "Fallo la lectura de la planilla (intento %s): %s",
+                intento + 1,
+                type(error).__name__,
+            )
+    if datos is None:
         return None
 
     if datos.get("error"):

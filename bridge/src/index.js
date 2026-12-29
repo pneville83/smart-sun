@@ -54,10 +54,12 @@ function extraerTexto(mensaje) {
   )
 }
 
-/** Filtra lo que no debe llegar al agente: grupos, estados, difusiones. */
+/** Filtra lo que no debe llegar al agente: grupos, canales, estados, difusiones. */
 function esConversacionPrivada(jid) {
   if (!jid) return false
-  return !jid.endsWith('@g.us') && jid !== 'status@broadcast'
+  // @g.us = grupos · @newsletter = canales · @broadcast = difusiones y estados
+  const bloqueados = ['@g.us', '@newsletter', '@broadcast']
+  return !bloqueados.some((sufijo) => jid.endsWith(sufijo))
 }
 
 /**

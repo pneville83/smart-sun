@@ -58,7 +58,7 @@ def test_con_secreto_correcto_responde():
         )
 
     assert r.status_code == 200
-    assert r.json()["reply"].startswith("Gracias por escribir")
+    assert r.json()["reply"].startswith("Para dimensionar bien su sistema")
 
 
 def test_el_campo_from_se_mapea_bien():
@@ -177,7 +177,7 @@ def test_la_base_caida_no_rompe_la_respuesta():
     app.dependency_overrides.clear()
 
     assert r.status_code == 200
-    assert r.json()["reply"].startswith("Gracias por escribir")
+    assert r.json()["reply"].startswith("Para dimensionar bien su sistema")
 
 def test_el_dueno_agrega_un_contacto(monkeypatch):
     monkeypatch.setattr(settings, "jose_phone", "0984065200")
@@ -211,3 +211,72 @@ def test_el_dueno_se_reconoce_en_cualquier_formato(monkeypatch):
 
     app.dependency_overrides.clear()
     assert "No encontré un número" in r.json()["reply"]
+
+def test_el_resumen_le_da_a_jose_lo_que_necesita():
+    from app.api.webhooks import _resumen_para_jose
+
+    ficha = {
+        "full_name": "María Fernanda",
+        "phone": "+593984065200",
+        "address": "Villa Club, etapa 3, casa 12",
+        "contact_phone": "+593987654321",
+    }
+    texto = _resumen_para_jose(ficha, 350.0)
+
+    assert "María Fernanda" in texto
+    assert "350 kWh" in texto
+    assert "Villa Club" in texto
+    assert "SÍ" in texto and "NO" in texto
+
+
+def test_resumen_sin_consumo_no_inventa_cifras():
+    from app.api.webhooks import _resumen_para_jose
+
+    texto = _resumen_para_jose({"phone": "+593984065200"}, None)
+    assert "kWh" not in texto
+
+def test_mismo_numero_usa_el_de_la_conversacion():
+    from app.api.webhooks import _resolver_contacto
+
+    assert _resolver_contacto("MISMO", "+593995293871") == "+593995293871"
+    assert _resolver_contacto("mismo número", "+593995293871") == "+593995293871"
+
+
+def test_otro_numero_se_normaliza():
+    from app.api.webhooks import _resolver_contacto
+
+    assert _resolver_contacto("0984065200", "+593995293871") == "+593984065200"
+
+
+def test_sin_dato_no_inventa():
+    from app.api.webhooks import _resolver_contacto
+
+    assert _resolver_contacto(None, "+593995293871") is None
+
+def test_extrae_direccion_y_telefono_del_texto():
+    from app.api.webhooks import _datos_del_texto
+
+    datos = _datos_del_texto("Reina Isabel mz18 v2 0995293871", "pedir_direccion", {})
+    assert datos["direccion"] == "Reina Isabel mz18 v2"
+    assert datos["telefono_contacto"] == "+593995293871"
+
+
+def test_un_si_no_se_convierte_en_direccion():
+    from app.api.webhooks import _datos_del_texto
+
+    datos = _datos_del_texto("si", "pedir_direccion", {})
+    assert datos.get("direccion") is None
+
+
+def test_confirmar_mismo_numero():
+    from app.api.webhooks import _datos_del_texto
+
+    datos = _datos_del_texto("si, al mismo", "confirmar_telefono", {})
+    assert datos["telefono_contacto"] == "MISMO"
+
+
+def test_si_acepta_la_visita():
+    from app.api.webhooks import _datos_del_texto
+
+    datos = _datos_del_texto("si", "preguntar_visita", {})
+    assert datos["visita_aceptada"] is True

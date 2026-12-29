@@ -1,4 +1,4 @@
-"""El agente: José Manuel, asistente de Smart Sun.
+"""El agente: José Manuel, asistente de SunSmart.
 
 Qué hace: conversar por WhatsApp con alguien interesado, de usted, con un solo
 objetivo — que acepte la visita técnica y mande la foto de su planilla de luz.
@@ -32,12 +32,12 @@ MESES = [
 
 # Si el modelo falla, el cliente no puede quedar en silencio.
 RESPUESTA_DE_RESPALDO = (
-    "Gracias por escribir a Smart Sun. En un momento le atendemos."
+    "Gracias por escribir a SunSmart. En un momento le atendemos."
 )
 
 MAX_CARACTERES = 600
 
-SISTEMA = """Eres José Manuel, asistente de Smart Sun, empresa de instalación de \
+SISTEMA = """Eres José Manuel, asistente de SunSmart, empresa de instalación de \
 sistemas fotovoltaicos en Guayaquil, Ecuador. Escribes por WhatsApp con personas \
 que mostraron interés.
 
@@ -73,7 +73,7 @@ LO QUE NUNCA HACES
 
 IDENTIDAD
 Si te preguntan si eres un bot o una persona, lo dices con naturalidad: eres el \
-asistente de Smart Sun. No lo escondes y no te disculpas por ello.
+asistente de SunSmart. No lo escondes y no te disculpas por ello.
 
 SITUACIONES
 - Si no está interesado: agradece y despídete sin insistir.
@@ -117,24 +117,40 @@ def _system_prompt() -> str:
     )
 
 
-def _llamar_modelo(mensajes: list[dict]) -> str:
-    """Una llamada al modelo. Aislada para poder simularla en pruebas."""
-    respuesta = httpx.post(
-        URL_MODELO,
-        headers={
-            "Authorization": f"Bearer {settings.deepseek_api_key}",
-            "Content-Type": "application/json",
-        },
-        json={
-            "model": MODELO,
-            "messages": mensajes,
-            "temperature": 0.4,
-            "max_tokens": 300,
-        },
-        timeout=30.0,
-    )
-    respuesta.raise_for_status()
-    return respuesta.json()["choices"][0]["message"]["content"].strip()
+def _llamar_modelo(mensajes: list[dict], json_mode: bool = False) -> str:
+    """Una llamada al modelo. Aislada para poder simularla en pruebas.
+
+    json_mode fuerza al API a devolver JSON válido: sin esto, DeepSeek a veces
+    contestaba texto suelto y los datos del cliente se perdían en silencio.
+    """
+    cuerpo = {
+        "model": MODELO,
+        "messages": mensajes,
+        "temperature": 0.4,
+        "max_tokens": 800,
+    }
+    if json_mode:
+        cuerpo["response_format"] = {"type": "json_object"}
+
+    # DeepSeek devuelve a veces contenido en blanco (intermitente). Un reintento
+    # barato evita que el cliente reciba el mensaje de respaldo por nada.
+    for intento in range(2):
+        respuesta = httpx.post(
+            URL_MODELO,
+            headers={
+                "Authorization": f"Bearer {settings.deepseek_api_key}",
+                "Content-Type": "application/json",
+            },
+            json=cuerpo,
+            timeout=30.0,
+        )
+        respuesta.raise_for_status()
+        texto = (respuesta.json()["choices"][0]["message"].get("content") or "").strip()
+        if texto:
+            return texto
+        logger.warning("El modelo devolvió contenido vacío (intento %s)", intento + 1)
+
+    return ""
 
 
 INSTRUCCION_SALIDA = """Devuelve SOLO un objeto JSON, sin texto alrededor ni bloques de código:
@@ -144,7 +160,9 @@ INSTRUCCION_SALIDA = """Devuelve SOLO un objeto JSON, sin texto alrededor ni blo
 - "respuesta": el mensaje para el cliente, de una a tres frases.
 - "visita_aceptada": true SOLO si el cliente acaba de aceptar la visita técnica.
 - "direccion": la dirección que dio el cliente en este mensaje, o null.
-- "telefono_contacto": otro número que el cliente indique para la visita, o null.
+- "telefono_contacto": el número que el cliente indique para la visita, o null. \
+Si el cliente dice que es el MISMO número de esta conversación, escribe \
+exactamente la palabra MISMO.
 No inventes valores: si no lo dijo, null."""
 
 
@@ -171,18 +189,54 @@ def _parsear(texto: str) -> tuple[str, dict]:
     }
 
 
+# Si el modelo falla, se responde algo coherente con el paso actual: el flujo
+# no se queda mudo ni le suelta un "en un momento le atendemos" que lo deja
+# esperando para siempre.
+RESPUESTA_POR_PASO = {
+    "pedir_planilla": (
+        "Para dimensionar bien su sistema, ¿me podría enviar una foto o un PDF "
+        "de su planilla de luz?"
+    ),
+    "preguntar_visita": (
+        "¿Le gustaría que José pase a hacer una visita técnica sin costo para "
+        "levantar los requerimientos del sitio?"
+    ),
+    "pedir_direccion": (
+        "¿Me confirma la dirección del sitio y un número de contacto para la visita?"
+    ),
+    "confirmar_telefono": (
+        "¿Le contactamos a este mismo número de WhatsApp o prefiere otro?"
+    ),
+    "avisar_jose": (
+        "Perfecto, ya tengo sus datos. José le confirma el día y la hora en breve."
+    ),
+    "esperando_jose": "En breve le confirmamos el día y la hora de la visita.",
+    "visita_confirmada": (
+        "¿Para qué día y hora le gustaría reprogramar la visita? "
+        "Escríbalo como 05/12 15:00."
+    ),
+}
+
+
 def conversar(
     historial: list[dict], mensaje: str, paso: str
 ) -> tuple[str, dict]:
-    """Responde y devuelve también los datos que el cliente aportó."""
+    """Responde y devuelve también los datos que el cliente aportó.
+
+    Los datos del cliente (dirección, teléfono, aceptación) se extraen en el
+    webhook de forma determinista; aquí solo se pide texto para WhatsApp. Pedir
+    JSON al modelo provocaba respuestas vacías intermitentes.
+    """
+    respaldo = RESPUESTA_POR_PASO.get(paso, RESPUESTA_DE_RESPALDO)
+
     if not settings.deepseek_api_key:
-        logger.warning("DEEPSEEK_API_KEY no configurada: se responde con el texto de respaldo")
-        return RESPUESTA_DE_RESPALDO, {}
+        logger.warning("DEEPSEEK_API_KEY no configurada: se usa la respuesta del paso")
+        return respaldo, {}
 
     sistema = (
         f"{_system_prompt()}\n\n"
         f"OBJETIVO DE ESTE MENSAJE\n{instruccion(paso)}\n\n"
-        f"{INSTRUCCION_SALIDA}"
+        "Responde SOLO con el mensaje para WhatsApp, sin JSON ni explicaciones."
     )
 
     conversacion = [{"role": "system", "content": sistema}]
@@ -190,10 +244,14 @@ def conversar(
     conversacion.append({"role": "user", "content": mensaje})
 
     try:
-        return _parsear(_llamar_modelo(conversacion))
+        texto = _llamar_modelo(conversacion).strip()
+        if not texto:
+            logger.warning("El modelo devolvió una respuesta vacía")
+            return respaldo, {}
+        return texto[:MAX_CARACTERES], {}
     except Exception as error:  # noqa: BLE001
         logger.exception("Fallo el modelo: %s", type(error).__name__)
-        return RESPUESTA_DE_RESPALDO, {}
+        return respaldo, {}
 
 
 def responder(historial: list[dict], mensaje: str) -> str:
@@ -203,7 +261,7 @@ def responder(historial: list[dict], mensaje: str) -> str:
 
 
 PLANTILLA_INICIAL = (
-    "Buenos días, soy José Manuel, de Smart Sun. José me pidió que le escribiera "
+    "Buenos días, soy José Manuel, de SunSmart. José me pidió que le escribiera "
     "porque estamos ayudando a hogares y negocios de la zona a bajar el consumo "
     "eléctrico con sistemas fotovoltaicos. ¿Le interesa que le cuente cómo "
     "funciona, sin compromiso?"
@@ -216,7 +274,7 @@ def _instruccion_inicial(saludo: str, nombre: str | None) -> str:
         "Escribe el PRIMER mensaje a un contacto que José le pasó. "
         "La persona no te conoce y no te escribió a ti." + pista + "\n\n"
         "Estructura exacta, tres frases y nada más:\n"
-        f"1. «{saludo}, soy José Manuel, de Smart Sun.»\n"
+        f"1. «{saludo}, soy José Manuel, de SunSmart.»\n"
         "2. «José me pidió que le escribiera porque estamos ayudando a hogares y "
         "negocios de la zona a bajar el consumo eléctrico con sistemas "
         "fotovoltaicos.»\n"
