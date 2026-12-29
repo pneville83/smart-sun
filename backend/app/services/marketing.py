@@ -19,6 +19,17 @@ logger = logging.getLogger(__name__)
 
 PLATAFORMAS = ("facebook", "instagram", "x", "tiktok")
 
+# Titulares cortos para la pieza gráfica (el Creativo los usa).
+HEADLINES = {
+    "dia1-consumo": "Antes de comprar paneles, mire su factura",
+    "dia2-que-es-fotovoltaico": "No es solo paneles: es todo un sistema",
+    "dia3-hibrido": "Empiece con un sistema y amplíelo",
+    "dia4-instalacion": "Así queda una instalación terminada",
+    "dia5-visita-tecnica": "La visita técnica revisa todo el sistema",
+    "dia6-comunidad-tecnicos": "Aprender también es parte del trabajo",
+    "dia7-empresas": "Tu negocio, tu consumo, tu decisión",
+}
+
 # Siete ideas base. Cada una se adapta a la plataforma. Sin cifras inventadas
 # y sin datos de contacto que todavía no estén confirmados.
 IDEAS = [
@@ -232,6 +243,7 @@ def sembrar_borradores(db: Client) -> dict:
                     "platform": plataforma,
                     "content": idea[plataforma],
                     "media_hint": idea["media_hint"],
+                    "headline": HEADLINES.get(idea["clave"]),
                     "scheduled_at": fecha.isoformat(),
                     "status": "pendiente_aprobacion",
                     "content_key": clave,

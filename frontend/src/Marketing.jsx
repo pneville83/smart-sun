@@ -146,6 +146,25 @@ export default function Marketing({ onSalir, onLeads }) {
     }
   }
 
+  async function generarCreativos() {
+    setError('')
+    setAviso('')
+    try {
+      const r = await pedir('/api/marketing/posts/creatives', { method: 'POST' })
+      if (!r.ok) {
+        setError('No se pudieron generar las imágenes (código ' + r.status + ').')
+        return
+      }
+      setAviso(
+        `Creativo: ${r.cuerpo?.generados ?? 0} imágenes generadas` +
+          (r.cuerpo?.errores?.length ? `, ${r.cuerpo.errores.length} con error.` : '.'),
+      )
+      cargar()
+    } catch {
+      setError('Sin conexión con el servidor.')
+    }
+  }
+
   const pendientes = posts.filter((p) => p.status === 'pendiente_aprobacion')
 
   return (
@@ -243,6 +262,9 @@ export default function Marketing({ onSalir, onLeads }) {
               <button className="boton secundario" onClick={() => ejecutar('/api/marketing/run')}>
                 Generar y avisar a José
               </button>
+              <button className="boton" onClick={generarCreativos}>
+                Generar imágenes (Creativo)
+              </button>
             </div>
 
             {posts.length === 0 ? (
@@ -259,6 +281,13 @@ export default function Marketing({ onSalir, onLeads }) {
                     </div>
                     <p className="post-texto">{p.content}</p>
                     {p.media_hint && <p className="tenue pequeño">Media: {p.media_hint}</p>}
+                    {p.media_path && (
+                      <img
+                        className="post-imagen"
+                        src={`/api/marketing/posts/${p.id}/image`}
+                        alt={`Pieza generada para ${p.platform}`}
+                      />
+                    )}
                     <div className="fila-acciones">
                       <span className="etiqueta">{p.status}</span>
                       {p.status === 'pendiente_aprobacion' && (

@@ -78,3 +78,6 @@ temp/
 /ALCANCE_V1.md
 /ARQUITECTURA.md
 /docs/
+
+# --- Medios generados por el Creativo (no se versionan) --------
+backend/media/

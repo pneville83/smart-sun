@@ -262,3 +262,10 @@
   font-size: 14px;
   color: var(--texto);
 }
+
+.post-imagen {
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--borde);
+  margin-top: 6px;
+}
