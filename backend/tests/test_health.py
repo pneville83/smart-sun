@@ -84,3 +84,9 @@ def test_cabeceras_de_seguridad():
     assert r.headers["X-Content-Type-Options"] == "nosniff"
     assert r.headers["X-Frame-Options"] == "DENY"
     assert r.headers["Referrer-Policy"] == "no-referrer"
+
+def test_health_acepta_head():
+    """UptimeRobot usa HEAD: debe dar 200, no 405."""
+    app.dependency_overrides[get_db] = lambda: FakeClient()
+    r = client.head("/health")
+    assert r.status_code == 200

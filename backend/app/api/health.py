@@ -18,7 +18,7 @@ router = APIRouter(tags=["sistema"])
 _HEALTH_TABLE = "leads"
 
 
-@router.get("/health")
+@router.api_route("/health", methods=["GET", "HEAD"])
 def health(response: Response, db: Client | None = Depends(get_db)) -> dict:
     checks: dict[str, str] = {}
     detail: str | None = None
